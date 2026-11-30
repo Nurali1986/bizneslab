@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#111a2b">
+  <meta name="description" content="BiznesLab jonli viktorinasiga qo‘shiling">
+  <title>BiznesLab Live — O‘yinchi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/joining.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/"><span class="brand-mark">B</span><span>BIZNES<span>LAB</span><small>LIVE QUIZ</small></span></a><div class="top-live"><i></i> JONLI BOSHQARUV VIKTORINASI</div><div class="top-actions"><span class="online"><i></i> LIVE</span></div></header>
+  <main>
+    <section id="home" class="home-shell">
+      <div class="home-copy"><span class="eyebrow"><i></i> BIZNES BOSHQARUV SIMULYATORI</span><h1>Yaxshi qarorlar<br><em>natijani o‘zgartiradi.</em></h1><p>Mezbon bergan QR kodni skanerlang yoki link orqali kiring. 6 xonali PIN, nik va emoji tanlang — va o‘yin boshlanishini jamoa bilan kuting.</p><div class="home-points"><div><b>10</b><span>real vaziyat</span></div><div><b>30<small>soniya</small></b><span>har savolga</span></div><div><b>1–10</b><span>o‘rinli reyting</span></div></div><div class="hero-note"><span>✦</span> Mezbon start bergach, hamma uchun 3–2–1 sanoq boshlanadi.</div></div>
+      <div class="entry-card"><section class="entry-panel"><div class="card-icon join-icon">➜</div><h2>O‘yinga qo‘shiling</h2><p>QR yoki havoladan kirgan bo‘lsangiz, xona kodi oldindan kiritiladi.</p><label class="field-label" for="joinPin">6 xonali xona kodi</label><input id="joinPin" inputmode="numeric" maxlength="6" placeholder="Masalan: 482193"><label class="field-label name-label" for="nickname">O‘yinchi niki</label><input id="nickname" maxlength="24" placeholder="O‘yinda ko‘rinadigan ism"><label class="field-label emoji-label">Emojini tanlang</label><div id="emojiPicker" class="emoji-picker" role="radiogroup" aria-label="O‘yinchi emojisini tanlang"></div><button id="joinGame" class="primary wide">Xonaga kirish <b>→</b></button><div id="homeError" class="error-line hidden" role="alert"></div><small class="entry-foot">Nik band bo‘lsa, boshqa nik tanlang. Mezbon start berguncha kutish oynasida turasiz.</small></section></div>
+    </section>
+
+    <section id="playerWait" class="screen hidden"><div class="wait-card"><span class="eyebrow"><i></i> KUTISH XONASI · PIN <b id="waitPin"></b></span><div class="wait-avatar" id="waitAvatar">😀</div><h1 id="waitTitle">O‘yin boshlanishini kuting</h1><p id="waitIdentity"></p><div class="wait-status"><span class="wait-spinner"></span><div><b>Admin o‘yinni boshlashini kuting</b><small>Start bosilgach, 3–2–1 dan keyin savollar boshlanadi.</small></div></div><div class="wait-team-head"><b>O‘yinga qo‘shilganlar</b><span id="waitCount">0 o‘yinchi</span></div><div id="waitPlayers" class="wait-players"></div></div></section>
+
+    <section id="play" class="screen hidden"><div class="player-bar"><div class="player-identity"><span id="playerAvatar" class="player-avatar">😀</span><div><b id="playerName">O‘yinchi</b><small id="playerRoom">Xona ------</small></div></div><div class="player-score"><small>JAMI BALL</small><b id="myScore">0</b></div></div><div class="play-progress"><span id="playProgressLabel">BOSQICH 01 / 10</span><div class="play-progress-track"><i id="playProgress"></i></div><span id="questionCategory" class="category-pill">BOSHQARUV</span></div><article class="question-card"><div class="question-meta"><span id="questionIndex">01 / 10</span><span id="timer" class="question-timer"><b>30</b><small>SONIYA</small></span></div><span class="eyebrow">MUAMMO</span><h1 id="questionTitle">Savol yuklanmoqda</h1><p id="questionScenario"></p><div class="timer-track"><i id="timerBar"></i></div><h2 class="pick-title">Qaysi qaror to‘g‘ri?</h2><div id="answerChoices" class="answer-choices"></div><label class="field-label owner-label" for="ownerSelect">Vazifani kimga topshirasiz?</label><select id="ownerSelect"><option value="">Jamoa a’zosini tanlang...</option></select><button id="submitAnswer" class="primary wide" disabled>Javobni yuborish <b>→</b></button><div id="answerNotice" class="answer-notice hidden"></div></article><section id="roundResult" class="round-result hidden"></section></section>
+
+    <section id="final" class="screen final-screen hidden"><div class="final-heading"><span class="eyebrow">SIMULYATSIYA YAKUNLANDI</span><div class="trophy">♛</div><h1 id="finalTitle">G‘olib aniqlanmoqda</h1><p id="finalSubtitle">O‘yin yakunlandi.</p></div><div class="final-grid"><div class="podium-card"><span class="eyebrow">G‘OLIB</span><div class="winner-crown">♛</div><b id="winnerName">—</b><small id="winnerScore">0 ball</small><div class="winner-rank">1-O‘RIN</div></div><div class="results-card"><div class="results-head"><div><span class="eyebrow">YAKUNIY NATIJALAR</span><h2>To‘liq reyting</h2></div></div><div class="table-scroll"><table><thead><tr><th>O‘RIN</th><th>ISHTIROKCHI</th><th>BALL</th><th>TO‘G‘RI</th><th>VAQT</th></tr></thead><tbody id="finalRows"></tbody></table></div><p class="rank-note">Teng ballarda to‘g‘ri javoblar, mas’ul tanlovi va javob vaqti tartibni belgilaydi.</p></div></div></section>
+  </main>
+  <footer><span>© BIZNESLAB LIVE · MANAGEMENT SIMULATOR</span><span>Natijalar real vaqtda yangilanadi</span></footer>
+  <div id="countdown" class="countdown-overlay hidden" aria-live="assertive"><div class="countdown-box"><span class="countdown-label">O‘YIN BOSHLANMOQDA</span><div class="countdown-number" id="countdownNumber">3</div><p class="countdown-title" id="countdownTitle"></p><small class="countdown-sub">Tayyor bo‘ling!</small></div></div>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/socket.io/socket.io.js"></script><script src="/app.js"></script>
+</body>
+</html>
