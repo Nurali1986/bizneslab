@@ -99,8 +99,7 @@ async function standings(gameId) {
 }
 
 function emitToAdmin(game, event, data) {
-  const sock = io.sockets.sockets.get(game.hostSocket);
-  if (sock) sock.emit(event, data);
+  io.to(game.pin + ':host').emit(event, data);
 }
 
 function sendStandings(game) {
@@ -138,59 +137,12 @@ function sendQuestionToPlayer(game, playerId, questionIndex) {
     return;
   }
 
-  const oldState = game.playerState.get(playerId);
-  if (oldState && oldState.timer) clearTimeout(oldState.timer);
-
-  const q = game.questions[questionIndex];
-  const newState = { questionIndex, startedAt: Date.now(), timer: null };
-  game.playerState.set(playerId, newState);
+  game.playerState.set(playerId, { questionIndex, startedAt: Date.now() });
 
   const sock = getPlayerSocket(game, playerId);
   if (sock) sock.emit('question_started', questionData(game, questionIndex));
 
-  newState.timer = setTimeout(() => {
-    handlePlayerTimeout(game, playerId, questionIndex).catch(console.error);
-  }, q.duration * 1000);
-
   emitPlayerProgress(game);
-}
-
-async function handlePlayerTimeout(game, playerId, questionIndex) {
-  if (game.status !== 'active') return;
-  const state = game.playerState.get(playerId);
-  if (!state || state.questionIndex !== questionIndex) return;
-
-  const existing = await pool.query('SELECT 1 FROM quiz_answers WHERE player_id=$1 AND question_index=$2', [playerId, questionIndex]);
-  if (existing.rowCount > 0) return;
-
-  const q = game.questions[questionIndex];
-  const player = game.players.get(playerId);
-
-  await pool.query(`INSERT INTO quiz_answers(game_id,player_id,question_index,choice_index,owner_name,
-    decision_correct,owner_correct,elapsed_ms,points,decision_points,delegation_points)
-    VALUES($1,$2,$3,NULL,NULL,FALSE,FALSE,$4,0,0,0) ON CONFLICT(player_id,question_index) DO NOTHING`,
-    [game.id, playerId, questionIndex, q.duration * 1000]);
-  await pool.query('UPDATE quiz_players SET answer_time_ms=answer_time_ms+$1 WHERE id=$2', [q.duration * 1000, playerId]);
-
-  const sock = getPlayerSocket(game, playerId);
-  if (sock) {
-    sock.emit('answer_result', {
-      questionIndex, bestIndex: q.correct, bestOwner: q.owner, explanation: q.explanation,
-      choiceScores: q.scores || [0, 0, 0, 0], altOwners: q.altOwners || [],
-      results: [{ playerId, decisionPoints: 0, delegationPoints: 0, points: 0 }],
-      timedOut: true
-    });
-  }
-
-  emitToAdmin(game, 'player_answered', {
-    playerId, nickname: player?.nickname || '', emoji: player?.emoji || '',
-    choiceIndex: null, ownerName: null,
-    decisionPoints: 0, delegationPoints: 0, points: 0,
-    elapsedMs: q.duration * 1000, questionIndex, timedOut: true
-  });
-
-  sendStandings(game);
-  setTimeout(() => sendQuestionToPlayer(game, playerId, questionIndex + 1), RESULT_DELAY);
 }
 
 async function checkAllFinished(game) {
@@ -206,7 +158,6 @@ async function forceFinishGame(game) {
     if (game.playerFinished.has(playerId)) continue;
     const state = game.playerState.get(playerId);
     if (!state) continue;
-    if (state.timer) clearTimeout(state.timer);
     const q = game.questions[state.questionIndex];
     const elapsed = Math.min(q.duration * 1000, Date.now() - state.startedAt);
     await pool.query(`INSERT INTO quiz_answers(game_id,player_id,question_index,choice_index,owner_name,
@@ -223,9 +174,6 @@ async function finishGame(game) {
   game.status = 'finished';
   if (game.masterTimer) clearTimeout(game.masterTimer);
   if (game.timerInterval) clearInterval(game.timerInterval);
-  for (const [, state] of game.playerState) {
-    if (state.timer) clearTimeout(state.timer);
-  }
   await pool.query('UPDATE quiz_games SET status=$1, finished_at=NOW() WHERE id=$2', ['finished', game.id]);
   const rows = await standings(game.id);
   for (const row of rows) await pool.query('UPDATE quiz_players SET final_rank=$1 WHERE id=$2', [row.rank, row.id]);
@@ -257,7 +205,7 @@ io.on('connection', socket => {
       const game = { id, pin, title, quizId: quiz.id, questions: quiz.questions, status: 'lobby', hostSocket: socket.id,
         players: new Map(), playerState: new Map(), playerFinished: new Set(),
         masterTimer: null, timerInterval: null, endTime: 0, duration: 0 };
-      games.set(pin, game); socket.join(pin); socket.data.hostPin = pin;
+      games.set(pin, game); socket.join(pin); socket.join(pin + ':host'); socket.data.hostPin = pin;
       ack({ ok: true, pin, title, quizId: quiz.id, questions: quiz.questions.length, joinUrl: `${PLAYER_URL}/?join=${pin}` });
       broadcastRoomUpdate(game);
     } catch (error) { console.error(error); ack({ ok: false, error: 'Xona ochilmadi.' }); }
@@ -397,8 +345,6 @@ io.on('connection', socket => {
     if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= q.choices.length || !team.some(p => p.name === ownerName))
       return ack({ ok: false, error: 'Qaror va mas\'ul xodimni tanlang.' });
 
-    if (state.timer) clearTimeout(state.timer);
-
     const elapsed = Math.max(0, Math.min(q.duration * 1000, Date.now() - state.startedAt));
     const scores = q.scores || [0, 0, 0, 0];
     const decisionPoints = scores[choiceIndex] || 0;
@@ -453,6 +399,25 @@ io.on('connection', socket => {
     const pin = String(payload.pin || socket.data.hostPin || '');
     const game = games.get(pin);
     if (game && game.hostSocket === socket.id) sendStandings(game);
+  });
+
+  socket.on('display_join', (payload = {}, ack = () => {}) => {
+    const pin = String(payload.pin || '').replace(/\D/g, '').slice(0, 6);
+    const game = games.get(pin);
+    if (!game) return ack({ ok: false, error: 'Bu xona topilmadi.' });
+    socket.join(pin);
+    socket.join(pin + ':host');
+    socket.data.displayPin = pin;
+    ack({ ok: true, pin, title: game.title, status: game.status,
+      playerCount: game.players.size, joinUrl: `${PLAYER_URL}/?join=${pin}` });
+    broadcastRoomUpdate(game);
+    if (game.status === 'active') {
+      emitPlayerProgress(game);
+      sendStandings(game);
+      socket.emit('game_timer', { remaining: Math.max(0, game.endTime - Date.now()) });
+    } else if (game.status === 'finished') {
+      standings(game.id).then(rows => socket.emit('game_finished', { standings: rows, pin, title: game.title }));
+    }
   });
 
   socket.on('disconnect', () => {

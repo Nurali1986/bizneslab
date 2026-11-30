@@ -2,7 +2,7 @@ const socket=io();
 const $=id=>document.getElementById(id);
 const screens=['home','playerWait','play','final'];
 const emojiOptions=['😀','😎','🤩','🥳','😺','🐼','🦊','🐸','🐵','🦁','🐯','🐻','🐨','🐙','🦄','🐝','🦋','🐬','🦉','🐧','🍀','⭐','🔥','🎯','🚀','⚡','🎓','🎨','🎸','⚽','🏆','💎'];
-let pin='',playerId='',nickname='',emoji='😀',selectedEmoji='😀',question=null,selectedChoice=null,selectedOwner='',answered=false,secondsLeft=30,timerLoop=null,gameActive=false;
+let pin='',playerId='',nickname='',emoji='😀',selectedEmoji='😀',question=null,selectedChoice=null,selectedOwner='',answered=false,gameActive=false;
 
 function showScreen(id){screens.forEach(screen=>$(screen).classList.toggle('hidden',screen!==id));window.scrollTo({top:0,behavior:'smooth'});}
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));}
@@ -49,7 +49,7 @@ socket.on('countdown',data=>{gameActive=true;$('countdownTitle').textContent=dat
 socket.on('countdown_tick',data=>{const element=$('countdownNumber');if(data.seconds>0){element.textContent=data.seconds;element.className='countdown-number';void element.offsetWidth;element.className='countdown-number pop';}else $('countdown').classList.add('hidden');});
 
 socket.on('question_started',data=>{
-  question=data;selectedChoice=null;selectedOwner='';answered=false;secondsLeft=data.duration;
+  question=data;selectedChoice=null;selectedOwner='';answered=false;
   $('countdown').classList.add('hidden');
   $('questionTitle').textContent=data.title;
   $('questionScenario').textContent=data.scenario;
@@ -79,22 +79,10 @@ socket.on('question_started',data=>{
   $('submitAnswer').disabled=true;
   $('answerNotice').classList.add('hidden');
   $('roundResult').classList.add('hidden');
-  $('timer').classList.remove('urgent');
-  $('timerBar').style.width='100%';
   showScreen('play');
-
-  clearInterval(timerLoop);
-  const end=Date.now()+data.duration*1000;
-  timerLoop=setInterval(()=>{
-    secondsLeft=Math.max(0,Math.ceil((end-Date.now())/1000));
-    $('timer').querySelector('b').textContent=secondsLeft;
-    $('timer').classList.toggle('urgent',secondsLeft<=7);
-    $('timerBar').style.width=`${secondsLeft/data.duration*100}%`;
-    if(secondsLeft===0){clearInterval(timerLoop);if(!answered){answered=true;lockAnswer();}}
-  },200);
 });
 
-function checkReady(){$('submitAnswer').disabled=selectedChoice===null||!selectedOwner||answered||secondsLeft<=0;}
+function checkReady(){$('submitAnswer').disabled=selectedChoice===null||!selectedOwner||answered;}
 
 function lockAnswer(){$('submitAnswer').disabled=true;document.querySelectorAll('.answer-choice').forEach(option=>option.style.pointerEvents='none');document.querySelectorAll('.team-card').forEach(card=>card.style.pointerEvents='none');}
 
@@ -128,7 +116,6 @@ function delegateLabel(pts){
 }
 
 socket.on('answer_result',data=>{
-  clearInterval(timerLoop);
   const mine=data.results.find(result=>result.playerId===playerId);
   const best=data.bestIndex;
   const scores=data.choiceScores||[0,0,0,0];
@@ -166,7 +153,6 @@ socket.on('answer_result',data=>{
 });
 
 socket.on('all_questions_done',data=>{
-  clearInterval(timerLoop);
   $('answerNotice').classList.remove('hidden');
   $('answerNotice').className='answer-notice score-excellent';
   $('answerNotice').innerHTML=`<span class="notice-score">✓</span> ${escapeHtml(data.message)}`;
@@ -178,7 +164,7 @@ socket.on('all_questions_done',data=>{
   $('teamGrid').innerHTML='';
 });
 
-socket.on('game_finished',data=>{clearInterval(timerLoop);gameActive=false;renderFinal(data);showScreen('final');});
+socket.on('game_finished',data=>{gameActive=false;renderFinal(data);showScreen('final');});
 
 function renderFinal(data){
   const rows=data.standings||[];
