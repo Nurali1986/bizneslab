@@ -242,7 +242,47 @@ footer{min-height:56px;border-top:1px solid #e0e4ea;display:flex;align-items:cen
 
 /* ── correct/incorrect ── */
 .answer-choice.correct{border-color:#8ecfab;background:linear-gradient(135deg,#edfaf2,#e0f5e8)}.answer-choice.correct .letter{background:linear-gradient(135deg,#42a67f,#348a69);color:#fff;box-shadow:0 2px 6px rgba(66,166,127,.3)}
+.answer-choice.good{border-color:#b8d8a8;background:linear-gradient(135deg,#f4faf0,#e8f4e2)}.answer-choice.good .letter{background:linear-gradient(135deg,#7bb86a,#5f9950);color:#fff}
+.answer-choice.average{border-color:#e5d9a0;background:linear-gradient(135deg,#fefcf0,#fcf6e0)}.answer-choice.average .letter{background:linear-gradient(135deg,#c8a738,#b09030);color:#fff}
 .answer-choice.incorrect{border-color:#e5a5a0;background:linear-gradient(135deg,#fff4f2,#fee9e6)}.answer-choice.incorrect .letter{background:linear-gradient(135deg,#d87970,#c5635a);color:#fff}
+.choice-score{margin-left:auto;flex:none;font:700 9px Manrope;color:#8b96a6;background:#f0f2f6;padding:3px 7px;border-radius:4px}
+.answer-choice.correct .choice-score{background:#d6f0e2;color:#2e7a5a}
+.answer-choice.good .choice-score{background:#ddefd4;color:#4a7a3a}
+.answer-choice.average .choice-score{background:#f5eec8;color:#8a7520}
+.answer-choice.incorrect .choice-score{background:#f8dcd8;color:#a04540}
+
+/* ── team grid ── */
+.delegate-title{margin-top:18px}
+.team-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-bottom:14px}
+.team-card{border:1px solid #e3e8ef;border-radius:8px;padding:9px 8px;cursor:pointer;transition:all .2s;text-align:center;background:#fafbfc}
+.team-card:hover{border-color:#d7bc8b;background:#fffdf8;transform:translateY(-2px);box-shadow:var(--shadow-sm)}
+.team-card.selected{border-color:#c89a48;background:linear-gradient(135deg,#fffcf4,#fef6e4);box-shadow:0 0 0 3px rgba(214,164,72,.12)}
+.team-card-name{font:700 10px Manrope;color:#2a3850;margin-bottom:2px}
+.team-card-role{font-size:8px;color:#7d8a9c;line-height:1.3}
+.team-card-tag{font-size:7px;color:#a68840;margin-top:3px;font-weight:700}
+.team-card.best-owner{border-color:#8ecfab;background:linear-gradient(135deg,#edfaf2,#e0f5e8)}
+.team-card.best-owner .team-card-name{color:#2a6e52}
+.team-card.alt-owner{border-color:#b8d8a8;background:linear-gradient(135deg,#f4faf0,#e8f4e2)}
+
+/* ── score quality ── */
+.score-excellent{color:#2a7a56!important}
+.score-good{color:#4a7a3a!important}
+.score-average{color:#8a7520!important}
+.score-weak{color:#b06520!important}
+.score-wrong{color:#a04540!important}
+
+/* ── result breakdown ── */
+.result-breakdown{text-align:left}
+.result-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:10px}
+.result-row .result-label{color:#6b7a8e;min-width:95px}
+.result-row b{margin-left:auto;font:700 11px Manrope;color:#3a4d66}
+.result-total{display:flex;align-items:center;justify-content:space-between;padding:8px 0 2px;border-top:1px solid #d2eadc;margin-top:5px;font:700 12px Manrope;color:#1a2840}
+.result-total b{font-size:14px;background:linear-gradient(135deg,#c8933a,#dab050);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.notice-score{display:inline-block;font:800 14px Manrope;background:linear-gradient(135deg,#c8933a,#dab050);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-right:6px}
+.best-explanation{font-size:10px;color:#5e776d;line-height:1.6;margin:3px 0 8px}
+.best-owner-note{font-size:9px;color:#7d8a9c}
+.best-owner-note b{color:#2a6e52}
+.scenario-label{color:#a68840!important;font-size:8px!important}
 
 /* ── countdown ── */
 .countdown-overlay{position:fixed;inset:0;z-index:100;background:linear-gradient(180deg,rgba(10,19,34,.95),rgba(15,28,48,.97));display:flex;align-items:center;justify-content:center;backdrop-filter:blur(12px)}
@@ -284,6 +324,7 @@ footer{min-height:56px;border-top:1px solid #e0e4ea;display:flex;align-items:cen
   .question-card h1{font-size:19px}
   .answer-choices{grid-template-columns:1fr}
   .answer-choice{min-height:44px}
+  .team-grid{grid-template-columns:repeat(2,1fr)}
   .play-progress{gap:8px;font-size:7px}
   .category-pill{font-size:6px}
   .host-game-head{align-items:flex-start}
