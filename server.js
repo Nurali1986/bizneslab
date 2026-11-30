@@ -14,6 +14,8 @@ const httpServer = http.createServer(app);
 const io = new Server(httpServer, { cors: { origin: true, methods: ['GET', 'POST'] } });
 const games = new Map();
 const allowedEmojis = new Set(['😀','😎','🤩','🥳','😺','🐼','🦊','🐸','🐵','🦁','🐯','🐻','🐨','🐙','🦄','🐝','🦋','🐬','🦉','🐧','🍀','⭐','🔥','🎯','🚀','⚡','🎓','🎨','🎸','⚽','🏆','💎']);
+const RESULT_DELAY = 5000;
+
 app.use(express.json());
 app.use(express.static('public'));
 app.get('/api/qr', async (req, res) => {
@@ -79,10 +81,10 @@ async function uniquePin() {
     const exists = await pool.query('SELECT 1 FROM quiz_games WHERE pin=$1 AND status <> $2 LIMIT 1', [pin, 'finished']);
     if (!exists.rowCount && !games.has(pin)) return pin;
   }
-  throw new Error('Bo‘sh xona kodi topilmadi.');
+  throw new Error('Bo\'sh xona kodi topilmadi.');
 }
 
-function publicQuestion(game, index) {
+function questionData(game, index) {
   const q = game.questions[index];
   return { index, total: game.questions.length, title: q.title, scenario: q.scenario, category: q.category,
     duration: q.duration, choices: q.choices, team: team.map(({ name, role, tag }) => ({ name, role, tag })) };
@@ -96,69 +98,152 @@ async function standings(gameId) {
     correct: p.correct_count, delegated: p.owner_correct_count, answerTimeMs: Number(p.answer_time_ms) }));
 }
 
-function sendStandings(game) {
-  standings(game.id).then(rows => io.to(game.pin).emit('leaderboard', { standings: rows, questionIndex: game.index }));
+function emitToAdmin(game, event, data) {
+  const sock = io.sockets.sockets.get(game.hostSocket);
+  if (sock) sock.emit(event, data);
 }
 
-async function finishQuestion(game) {
-  if (!game || game.status !== 'active' || game.revealed) return;
-  game.revealed = true;
-  clearTimeout(game.timer);
-  const q = game.questions[game.index];
-  const unanswered = await pool.query(`SELECT p.id, p.nickname, p.emoji FROM quiz_players p WHERE p.game_id=$1 AND NOT EXISTS
-    (SELECT 1 FROM quiz_answers a WHERE a.player_id=p.id AND a.question_index=$2)`, [game.id, game.index]);
-  for (const row of unanswered.rows) {
-    await pool.query(`INSERT INTO quiz_answers(game_id,player_id,question_index,choice_index,owner_name,decision_correct,owner_correct,elapsed_ms,points,decision_points,delegation_points)
-      VALUES($1,$2,$3,NULL,NULL,FALSE,FALSE,$4,0,0,0) ON CONFLICT(player_id,question_index) DO NOTHING`, [game.id, row.id, game.index, q.duration * 1000]);
-    await pool.query('UPDATE quiz_players SET answer_time_ms=answer_time_ms+$1 WHERE id=$2', [q.duration * 1000, row.id]);
-    io.to(game.pin).emit('player_answered', {
-      playerId: row.id, nickname: row.nickname, emoji: row.emoji,
-      choiceIndex: null, ownerName: null,
-      decisionPoints: 0, delegationPoints: 0, points: 0,
-      elapsedMs: q.duration * 1000, questionIndex: game.index, timedOut: true
+function sendStandings(game) {
+  standings(game.id).then(rows => emitToAdmin(game, 'leaderboard', { standings: rows }));
+}
+
+function getPlayerSocket(game, playerId) {
+  const player = game.players.get(playerId);
+  if (!player || !player.socketId) return null;
+  return io.sockets.sockets.get(player.socketId);
+}
+
+function emitPlayerProgress(game) {
+  const progress = [...game.players.entries()].map(([id, p]) => {
+    const state = game.playerState.get(id);
+    return {
+      playerId: id, nickname: p.nickname, emoji: p.emoji,
+      currentQuestion: state ? state.questionIndex + 1 : 0,
+      totalQuestions: game.questions.length,
+      finished: game.playerFinished.has(id),
+      connected: p.socketId != null
+    };
+  });
+  emitToAdmin(game, 'player_progress', { players: progress, finished: game.playerFinished.size, total: game.players.size });
+}
+
+function sendQuestionToPlayer(game, playerId, questionIndex) {
+  if (game.status !== 'active') return;
+  if (questionIndex >= game.questions.length) {
+    game.playerFinished.add(playerId);
+    const sock = getPlayerSocket(game, playerId);
+    if (sock) sock.emit('all_questions_done', { message: 'Barcha savollarga javob berdingiz! Natijani kuting...' });
+    emitPlayerProgress(game);
+    checkAllFinished(game);
+    return;
+  }
+
+  const oldState = game.playerState.get(playerId);
+  if (oldState && oldState.timer) clearTimeout(oldState.timer);
+
+  const q = game.questions[questionIndex];
+  const newState = { questionIndex, startedAt: Date.now(), timer: null };
+  game.playerState.set(playerId, newState);
+
+  const sock = getPlayerSocket(game, playerId);
+  if (sock) sock.emit('question_started', questionData(game, questionIndex));
+
+  newState.timer = setTimeout(() => {
+    handlePlayerTimeout(game, playerId, questionIndex).catch(console.error);
+  }, q.duration * 1000);
+
+  emitPlayerProgress(game);
+}
+
+async function handlePlayerTimeout(game, playerId, questionIndex) {
+  if (game.status !== 'active') return;
+  const state = game.playerState.get(playerId);
+  if (!state || state.questionIndex !== questionIndex) return;
+
+  const existing = await pool.query('SELECT 1 FROM quiz_answers WHERE player_id=$1 AND question_index=$2', [playerId, questionIndex]);
+  if (existing.rowCount > 0) return;
+
+  const q = game.questions[questionIndex];
+  const player = game.players.get(playerId);
+
+  await pool.query(`INSERT INTO quiz_answers(game_id,player_id,question_index,choice_index,owner_name,
+    decision_correct,owner_correct,elapsed_ms,points,decision_points,delegation_points)
+    VALUES($1,$2,$3,NULL,NULL,FALSE,FALSE,$4,0,0,0) ON CONFLICT(player_id,question_index) DO NOTHING`,
+    [game.id, playerId, questionIndex, q.duration * 1000]);
+  await pool.query('UPDATE quiz_players SET answer_time_ms=answer_time_ms+$1 WHERE id=$2', [q.duration * 1000, playerId]);
+
+  const sock = getPlayerSocket(game, playerId);
+  if (sock) {
+    sock.emit('answer_result', {
+      questionIndex, bestIndex: q.correct, bestOwner: q.owner, explanation: q.explanation,
+      choiceScores: q.scores || [0, 0, 0, 0], altOwners: q.altOwners || [],
+      results: [{ playerId, decisionPoints: 0, delegationPoints: 0, points: 0 }],
+      timedOut: true
     });
   }
-  const rows = await standings(game.id);
-  const answers = await pool.query('SELECT player_id, decision_correct, owner_correct, points, decision_points, delegation_points FROM quiz_answers WHERE game_id=$1 AND question_index=$2', [game.id, game.index]);
-  const answerById = new Map(answers.rows.map(a => [a.player_id, a]));
-  io.to(game.pin).emit('answer_result', {
-    questionIndex: game.index, bestIndex: q.correct, bestOwner: q.owner, explanation: q.explanation,
-    choiceScores: q.scores || [0, 0, 0, 0], altOwners: q.altOwners || [],
-    standings: rows, results: [...game.players.keys()].map(playerId => {
-      const a = answerById.get(playerId);
-      return { playerId, decisionPoints: Number(a?.decision_points || 0), delegationPoints: Number(a?.delegation_points || 0), points: Number(a?.points || 0) };
-    })
+
+  emitToAdmin(game, 'player_answered', {
+    playerId, nickname: player?.nickname || '', emoji: player?.emoji || '',
+    choiceIndex: null, ownerName: null,
+    decisionPoints: 0, delegationPoints: 0, points: 0,
+    elapsedMs: q.duration * 1000, questionIndex, timedOut: true
   });
+
   sendStandings(game);
+  setTimeout(() => sendQuestionToPlayer(game, playerId, questionIndex + 1), RESULT_DELAY);
 }
 
-function startQuestion(game) {
+async function checkAllFinished(game) {
+  if (game.status !== 'active') return;
+  if (game.playerFinished.size >= game.players.size) {
+    await finishGame(game);
+  }
+}
+
+async function forceFinishGame(game) {
   if (!game || game.status !== 'active') return;
-  game.index += 1;
-  if (game.index >= game.questions.length) return finishGame(game);
-  game.revealed = false;
-  game.questionStartedAt = Date.now();
-  pool.query('UPDATE quiz_games SET current_question=$1 WHERE id=$2', [game.index, game.id]).catch(console.error);
-  io.to(game.pin).emit('question_started', publicQuestion(game, game.index));
-  clearTimeout(game.timer);
-  game.timer = setTimeout(() => finishQuestion(game).catch(console.error), game.questions[game.index].duration * 1000);
+  for (const [playerId] of game.players) {
+    if (game.playerFinished.has(playerId)) continue;
+    const state = game.playerState.get(playerId);
+    if (!state) continue;
+    if (state.timer) clearTimeout(state.timer);
+    const q = game.questions[state.questionIndex];
+    const elapsed = Math.min(q.duration * 1000, Date.now() - state.startedAt);
+    await pool.query(`INSERT INTO quiz_answers(game_id,player_id,question_index,choice_index,owner_name,
+      decision_correct,owner_correct,elapsed_ms,points,decision_points,delegation_points)
+      VALUES($1,$2,$3,NULL,NULL,FALSE,FALSE,$4,0,0,0) ON CONFLICT(player_id,question_index) DO NOTHING`,
+      [game.id, playerId, state.questionIndex, elapsed]).catch(() => {});
+    await pool.query('UPDATE quiz_players SET answer_time_ms=answer_time_ms+$1 WHERE id=$2', [elapsed, playerId]).catch(() => {});
+  }
+  await finishGame(game);
 }
 
 async function finishGame(game) {
   if (!game || game.status === 'finished') return;
   game.status = 'finished';
-  clearTimeout(game.timer);
+  if (game.masterTimer) clearTimeout(game.masterTimer);
+  if (game.timerInterval) clearInterval(game.timerInterval);
+  for (const [, state] of game.playerState) {
+    if (state.timer) clearTimeout(state.timer);
+  }
   await pool.query('UPDATE quiz_games SET status=$1, finished_at=NOW() WHERE id=$2', ['finished', game.id]);
   const rows = await standings(game.id);
   for (const row of rows) await pool.query('UPDATE quiz_players SET final_rank=$1 WHERE id=$2', [row.rank, row.id]);
   io.to(game.pin).emit('game_finished', { standings: rows, pin: game.pin, title: game.title });
 }
 
+function broadcastRoomUpdate(game) {
+  io.to(game.pin).emit('room_update', {
+    count: game.players.size,
+    players: [...game.players.values()].map(p => ({ nickname: p.nickname, emoji: p.emoji, connected: p.socketId != null }))
+  });
+}
+
 io.on('connection', socket => {
   socket.on('host_create', async (payload = {}, ack = () => {}) => {
     try {
       const quiz = quizzes.find(item => item.id === payload.quizId);
-      if (!quiz) return ack({ ok: false, error: 'O‘yinni tanlang.' });
+      if (!quiz) return ack({ ok: false, error: 'O\'yinni tanlang.' });
       const title = quiz.title;
       const pin = await uniquePin();
       const id = crypto.randomUUID();
@@ -169,10 +254,12 @@ io.on('connection', socket => {
           JSON.stringify(question.choices), question.correct, question.owner, question.explanation, question.duration,
           JSON.stringify(question.scores || [0, 0, 0, 0]), JSON.stringify(question.altOwners || [])]);
       }
-      const game = { id, pin, title, quizId: quiz.id, questions: quiz.questions, status: 'lobby', index: -1, hostSocket: socket.id, players: new Map(), revealed: false, timer: null };
+      const game = { id, pin, title, quizId: quiz.id, questions: quiz.questions, status: 'lobby', hostSocket: socket.id,
+        players: new Map(), playerState: new Map(), playerFinished: new Set(),
+        masterTimer: null, timerInterval: null, endTime: 0, duration: 0 };
       games.set(pin, game); socket.join(pin); socket.data.hostPin = pin;
       ack({ ok: true, pin, title, quizId: quiz.id, questions: quiz.questions.length, joinUrl: `${PLAYER_URL}/?join=${pin}` });
-      io.to(pin).emit('room_update', { count: 0, players: [] });
+      broadcastRoomUpdate(game);
     } catch (error) { console.error(error); ack({ ok: false, error: 'Xona ochilmadi.' }); }
   });
 
@@ -182,47 +269,137 @@ io.on('connection', socket => {
       const nickname = String(payload.nickname || '').trim().replace(/\s+/g, ' ').slice(0, 24);
       const emoji = allowedEmojis.has(payload.emoji) ? payload.emoji : '😀';
       if (!/^\d{6}$/.test(pin)) return ack({ ok: false, error: '6 xonali xona kodini kiriting.' });
-      if (nickname.length < 2) return ack({ ok: false, error: 'Ism kamida 2 ta belgidan iborat bo‘lsin.' });
+      if (nickname.length < 2) return ack({ ok: false, error: 'Ism kamida 2 ta belgidan iborat bo\'lsin.' });
       const game = games.get(pin);
-      if (!game || game.status !== 'lobby') return ack({ ok: false, error: 'Bu xona topilmadi yoki o‘yin boshlangan.' });
+      if (!game || game.status !== 'lobby') return ack({ ok: false, error: 'Bu xona topilmadi yoki o\'yin boshlangan.' });
       const playerId = crypto.randomUUID();
       await pool.query('INSERT INTO quiz_players(id,game_id,nickname,emoji) VALUES($1,$2,$3,$4)', [playerId, game.id, nickname, emoji]);
       const player = { id: playerId, nickname, emoji, socketId: socket.id };
       game.players.set(playerId, player); socket.join(pin); socket.data.playerId = playerId; socket.data.pin = pin;
       ack({ ok: true, playerId, nickname, emoji, pin, title: game.title });
-      io.to(pin).emit('room_update', { count: game.players.size, players: [...game.players.values()].map(p => ({ nickname: p.nickname, emoji: p.emoji })) });
+      broadcastRoomUpdate(game);
     } catch (error) {
       if (error.code === '23505') return ack({ ok: false, code: 'nickname_taken', error: 'Bu nik band — boshqa nik tanlang.' });
-      console.error(error); ack({ ok: false, error: 'Xonaga qo‘shilishda xatolik yuz berdi.' });
+      console.error(error); ack({ ok: false, error: 'Xonaga qo\'shilishda xatolik yuz berdi.' });
     }
+  });
+
+  socket.on('player_rejoin', async (payload = {}, ack = () => {}) => {
+    try {
+      const pin = String(payload.pin || '');
+      const playerId = String(payload.playerId || '');
+      const game = games.get(pin);
+      if (!game || !game.players.has(playerId)) return ack({ ok: false, error: 'O\'yin topilmadi.' });
+      const player = game.players.get(playerId);
+      player.socketId = socket.id;
+      socket.join(pin);
+      socket.data.playerId = playerId;
+      socket.data.pin = pin;
+
+      if (game.status === 'lobby') {
+        ack({ ok: true, status: 'lobby', pin, title: game.title, nickname: player.nickname, emoji: player.emoji });
+        broadcastRoomUpdate(game);
+      } else if (game.status === 'active') {
+        const score = await pool.query('SELECT score FROM quiz_players WHERE id=$1', [playerId]);
+        ack({ ok: true, status: 'active', pin, title: game.title, nickname: player.nickname, emoji: player.emoji,
+          score: Number(score.rows[0]?.score || 0) });
+        if (game.playerFinished.has(playerId)) {
+          socket.emit('all_questions_done', { message: 'Barcha savollarga javob berdingiz! Natijani kuting...' });
+        } else {
+          const state = game.playerState.get(playerId);
+          if (state) {
+            const q = game.questions[state.questionIndex];
+            const elapsed = Date.now() - state.startedAt;
+            const remaining = Math.max(0, q.duration * 1000 - elapsed);
+            if (remaining > 1000) {
+              const qData = questionData(game, state.questionIndex);
+              qData.duration = Math.ceil(remaining / 1000);
+              socket.emit('question_started', qData);
+            } else {
+              sendQuestionToPlayer(game, playerId, state.questionIndex + 1);
+            }
+          } else {
+            sendQuestionToPlayer(game, playerId, 0);
+          }
+        }
+      } else if (game.status === 'finished') {
+        const rows = await standings(game.id);
+        ack({ ok: true, status: 'finished', pin, title: game.title, nickname: player.nickname, emoji: player.emoji });
+        socket.emit('game_finished', { standings: rows, pin: game.pin, title: game.title });
+      }
+    } catch (error) { console.error(error); ack({ ok: false, error: 'Qayta ulanishda xatolik.' }); }
   });
 
   socket.on('host_start', (payload = {}, ack = () => {}) => {
     const pin = String(payload.pin || socket.data.hostPin || '');
     const game = games.get(pin);
-    if (!game || game.hostSocket !== socket.id || game.status !== 'lobby') return ack({ ok: false, error: 'Xonani boshlash imkoni yo‘q.' });
-    if (game.players.size === 0) return ack({ ok: false, error: 'Avval kamida bitta o‘yinchi qo‘shilsin.' });
+    if (!game || game.hostSocket !== socket.id || game.status !== 'lobby') return ack({ ok: false, error: 'Xonani boshlash imkoni yo\'q.' });
+    if (game.players.size === 0) return ack({ ok: false, error: 'Avval kamida bitta o\'yinchi qo\'shilsin.' });
+    const gameDuration = Math.max(1, Math.min(120, Number(payload.duration) || 15));
     game.status = 'active';
+    game.duration = gameDuration;
+    game.endTime = Date.now() + gameDuration * 60000 + 3000;
     pool.query('UPDATE quiz_games SET status=$1, started_at=NOW() WHERE id=$2', ['active', game.id]).catch(console.error);
-    ack({ ok: true });
+    ack({ ok: true, duration: gameDuration });
+
     io.to(pin).emit('countdown', { seconds: 3, title: game.title, totalQuestions: game.questions.length });
     setTimeout(() => io.to(pin).emit('countdown_tick', { seconds: 2 }), 1000);
     setTimeout(() => io.to(pin).emit('countdown_tick', { seconds: 1 }), 2000);
-    setTimeout(() => { io.to(pin).emit('countdown_tick', { seconds: 0 }); startQuestion(game); }, 3000);
+    setTimeout(() => {
+      io.to(pin).emit('countdown_tick', { seconds: 0 });
+      for (const [playerId] of game.players) {
+        sendQuestionToPlayer(game, playerId, 0);
+      }
+      emitPlayerProgress(game);
+    }, 3000);
+
+    game.masterTimer = setTimeout(() => { forceFinishGame(game).catch(console.error); }, gameDuration * 60000 + 3000);
+    game.timerInterval = setInterval(() => {
+      const remaining = Math.max(0, game.endTime - Date.now());
+      emitToAdmin(game, 'game_timer', { remaining });
+      if (remaining <= 0) clearInterval(game.timerInterval);
+    }, 1000);
+  });
+
+  socket.on('host_add_time', (payload = {}, ack = () => {}) => {
+    const pin = String(payload.pin || socket.data.hostPin || '');
+    const game = games.get(pin);
+    if (!game || game.hostSocket !== socket.id || game.status !== 'active') return ack({ ok: false });
+    const addMinutes = Math.max(1, Math.min(30, Number(payload.minutes) || 2));
+    game.endTime += addMinutes * 60000;
+    if (game.masterTimer) clearTimeout(game.masterTimer);
+    const remaining = Math.max(0, game.endTime - Date.now());
+    game.masterTimer = setTimeout(() => { forceFinishGame(game).catch(console.error); }, remaining);
+    ack({ ok: true, remaining });
+    emitToAdmin(game, 'game_timer', { remaining });
+  });
+
+  socket.on('host_stop', (payload = {}, ack = () => {}) => {
+    const pin = String(payload.pin || socket.data.hostPin || '');
+    const game = games.get(pin);
+    if (!game || game.hostSocket !== socket.id || game.status !== 'active') return ack({ ok: false });
+    ack({ ok: true });
+    forceFinishGame(game).catch(console.error);
   });
 
   socket.on('submit_answer', async (payload = {}, ack = () => {}) => {
     const pin = socket.data.pin;
     const game = games.get(pin);
     const playerId = socket.data.playerId;
-    if (!game || game.status !== 'active' || game.revealed || !game.players.has(playerId)) return ack({ ok: false, error: 'Hozir javob qabul qilinmayapti.' });
-    const q = game.questions[game.index];
+    if (!game || game.status !== 'active' || !game.players.has(playerId)) return ack({ ok: false, error: 'Hozir javob qabul qilinmayapti.' });
+
+    const state = game.playerState.get(playerId);
+    if (!state) return ack({ ok: false, error: 'Savol topilmadi.' });
+    const questionIndex = state.questionIndex;
+    const q = game.questions[questionIndex];
     const choiceIndex = Number(payload.choiceIndex);
     const ownerName = String(payload.ownerName || '');
     if (!Number.isInteger(choiceIndex) || choiceIndex < 0 || choiceIndex >= q.choices.length || !team.some(p => p.name === ownerName))
-      return ack({ ok: false, error: 'Qaror va mas‘ul xodimni tanlang.' });
+      return ack({ ok: false, error: 'Qaror va mas\'ul xodimni tanlang.' });
 
-    const elapsed = Math.max(0, Math.min(q.duration * 1000, Date.now() - game.questionStartedAt));
+    if (state.timer) clearTimeout(state.timer);
+
+    const elapsed = Math.max(0, Math.min(q.duration * 1000, Date.now() - state.startedAt));
     const scores = q.scores || [0, 0, 0, 0];
     const decisionPoints = scores[choiceIndex] || 0;
     const isBestOwner = ownerName === q.owner;
@@ -238,7 +415,7 @@ io.on('connection', socket => {
       await client.query(`INSERT INTO quiz_answers(game_id,player_id,question_index,choice_index,owner_name,
         decision_correct,owner_correct,elapsed_ms,points,decision_points,delegation_points)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-        [game.id, playerId, game.index, choiceIndex, ownerName, decisionCorrect, ownerCorrect, elapsed, points, decisionPoints, delegationPoints]);
+        [game.id, playerId, questionIndex, choiceIndex, ownerName, decisionCorrect, ownerCorrect, elapsed, points, decisionPoints, delegationPoints]);
       await client.query(`UPDATE quiz_players SET score=score+$1, correct_count=correct_count+$2,
         owner_correct_count=owner_correct_count+$3, answer_time_ms=answer_time_ms+$4 WHERE id=$5`,
         [points, Number(decisionCorrect), Number(ownerCorrect), elapsed, playerId]);
@@ -253,25 +430,23 @@ io.on('connection', socket => {
       const player = game.players.get(playerId);
       ack({ ok: true, points, decisionPoints, delegationPoints, decisionCorrect, ownerCorrect });
       socket.emit('answer_received', { points, decisionPoints, delegationPoints });
-      io.to(game.pin).emit('player_answered', {
+
+      socket.emit('answer_result', {
+        questionIndex, bestIndex: q.correct, bestOwner: q.owner, explanation: q.explanation,
+        choiceScores: q.scores || [0, 0, 0, 0], altOwners: q.altOwners || [],
+        results: [{ playerId, decisionPoints, delegationPoints, points }]
+      });
+
+      emitToAdmin(game, 'player_answered', {
         playerId, nickname: player?.nickname || '', emoji: player?.emoji || '',
         choiceIndex, ownerName, decisionPoints, delegationPoints, points,
-        elapsedMs: elapsed, questionIndex: game.index, timedOut: false
+        elapsedMs: elapsed, questionIndex, timedOut: false
       });
-      const { rowCount } = await pool.query(`SELECT 1 FROM quiz_players p WHERE p.game_id=$1
-        AND NOT EXISTS (SELECT 1 FROM quiz_answers a WHERE a.player_id=p.id AND a.question_index=$2)`, [game.id, game.index]);
-      io.to(pin).emit('answer_progress', { answered: game.players.size - rowCount, total: game.players.size });
-      sendStandings(game);
-      if (rowCount === 0) finishQuestion(game).catch(console.error);
-    } catch (error) { console.error(error); }
-  });
 
-  socket.on('host_next', (payload = {}, ack = () => {}) => {
-    const pin = String(payload.pin || socket.data.hostPin || '');
-    const game = games.get(pin);
-    if (!game || game.hostSocket !== socket.id || !game.revealed) return ack({ ok: false, error: 'Keyingi savolga o‘tib bo‘lmaydi.' });
-    ack({ ok: true });
-    startQuestion(game);
+      sendStandings(game);
+      emitPlayerProgress(game);
+      setTimeout(() => sendQuestionToPlayer(game, playerId, questionIndex + 1), RESULT_DELAY);
+    } catch (error) { console.error(error); }
   });
 
   socket.on('host_standings', (payload = {}) => {
@@ -283,10 +458,12 @@ io.on('connection', socket => {
   socket.on('disconnect', () => {
     const pin = socket.data.pin, playerId = socket.data.playerId;
     const game = games.get(pin);
-    if (game && playerId && game.status === 'lobby') {
-      game.players.delete(playerId);
-      pool.query('DELETE FROM quiz_players WHERE id=$1', [playerId]).catch(console.error);
-      io.to(pin).emit('room_update', { count: game.players.size, players: [...game.players.values()].map(p => ({ nickname: p.nickname, emoji: p.emoji })) });
+    if (game && playerId) {
+      const player = game.players.get(playerId);
+      if (player) {
+        player.socketId = null;
+        if (game.status === 'lobby') broadcastRoomUpdate(game);
+      }
     }
   });
 });
