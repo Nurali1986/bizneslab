@@ -79,7 +79,11 @@ socket.on('game_finished',data=>{
   const rows=data.standings||[];
   $('displayFinalTitle').textContent=rows[0]?`${rows[0].nickname} g'olib bo'ldi!`:'O\'yin yakunlandi';
   $('displayFinalSub').textContent=`${data.title} · ${rows.length} nafar ishtirokchi`;
-  $('displayWinner').innerHTML=rows[0]?`<span class="dw-emoji">${rows[0].emoji}</span><b class="dw-name">${escapeHtml(rows[0].nickname)}</b><span class="dw-score">${rows[0].score} ball</span>`:'';
+  const p1=rows[0],p2=rows[1],p3=rows[2];
+  $('dp1Emoji').textContent=p1?.emoji||'';$('dp1Name').textContent=p1?escapeHtml(p1.nickname):'—';$('dp1Score').textContent=p1?`${p1.score} ball`:'';
+  $('dp2Emoji').textContent=p2?.emoji||'';$('dp2Name').textContent=p2?escapeHtml(p2.nickname):'—';$('dp2Score').textContent=p2?`${p2.score} ball`:'';
+  $('dp3Emoji').textContent=p3?.emoji||'';$('dp3Name').textContent=p3?escapeHtml(p3.nickname):'—';$('dp3Score').textContent=p3?`${p3.score} ball`:'';
+  $('displayPodium').style.display=rows.length>=2?'':'none';
   $('displayFinalBoard').innerHTML=rows.map(r=>
     `<div class="df-row${r.rank<=3?' df-top':''}"><span class="df-rank">${r.rank}</span><span class="df-player">${escapeHtml(r.emoji)} ${escapeHtml(r.nickname)}</span><b class="df-score">${r.score} ball</b><span class="df-time">${formatTime(r.answerTimeMs)}</span></div>`
   ).join('');

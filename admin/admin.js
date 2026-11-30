@@ -82,7 +82,11 @@ socket.on('game_finished',data=>{
   finished=true;$('roomState').textContent='YAKUNLANDI';
   const rows=data.standings||[];
   $('finalTitle').textContent=rows[0]?`${rows[0].nickname} g'olib bo'ldi!`:'O\'yin yakunlandi';
-  $('winnerLine').textContent=rows[0]?`\u{1F3C6} ${rows[0].emoji} ${rows[0].nickname} · ${rows[0].score} ball`:'Natija yo\'q';
+  const p1=rows[0],p2=rows[1],p3=rows[2];
+  $('ap1Emoji').textContent=p1?.emoji||'';$('ap1Name').textContent=p1?escapeHtml(p1.nickname):'—';$('ap1Score').textContent=p1?`${p1.score} ball`:'';
+  $('ap2Emoji').textContent=p2?.emoji||'';$('ap2Name').textContent=p2?escapeHtml(p2.nickname):'—';$('ap2Score').textContent=p2?`${p2.score} ball`:'';
+  $('ap3Emoji').textContent=p3?.emoji||'';$('ap3Name').textContent=p3?escapeHtml(p3.nickname):'—';$('ap3Score').textContent=p3?`${p3.score} ball`:'';
+  $('adminPodium').style.display=rows.length>=2?'':'none';
   $('finalBoard').innerHTML=rows.map(row=>`<div class="final-row${row.rank<=3?' top-rank':''}"><b>${row.rank}-o'rin</b><span>${escapeHtml(row.emoji)} ${escapeHtml(row.nickname)}</span><span class="final-score">${row.score} ball</span><span class="final-time">${formatTime(row.answerTimeMs)}</span></div>`).join('');
   selectScreen('final');
 });

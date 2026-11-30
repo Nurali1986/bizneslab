@@ -171,8 +171,11 @@ function renderFinal(data){
   const winner=rows[0];
   $('finalTitle').textContent=winner?`${winner.nickname} g'olib bo'ldi!`:'O\'yin yakunlandi';
   $('finalSubtitle').textContent=`${data.title} · ${rows.length} nafar ishtirokchi · PIN ${data.pin}`;
-  $('winnerName').textContent=winner?`${winner.emoji} ${winner.nickname}`:'G\'olib yo\'q';
-  $('winnerScore').textContent=`${winner?.score||0} ball`;
+  const p1=rows[0],p2=rows[1],p3=rows[2];
+  $('p1Emoji').textContent=p1?.emoji||'';$('p1Name').textContent=p1?escapeHtml(p1.nickname):'—';$('p1Score').textContent=p1?`${p1.score} ball`:'';
+  $('p2Emoji').textContent=p2?.emoji||'';$('p2Name').textContent=p2?escapeHtml(p2.nickname):'—';$('p2Score').textContent=p2?`${p2.score} ball`:'';
+  $('p3Emoji').textContent=p3?.emoji||'';$('p3Name').textContent=p3?escapeHtml(p3.nickname):'—';$('p3Score').textContent=p3?`${p3.score} ball`:'';
+  $('podium').style.display=rows.length>=2?'':'none';
   $('finalRows').innerHTML=rows.map(row=>`<tr class="${row.rank===1?'winner-row':''}"><td>${row.rank}-o'rin</td><td>${escapeHtml(row.emoji)} ${escapeHtml(row.nickname)}</td><td><b>${row.score}</b></td><td>${row.correct}/${question?.total||10}</td><td>${formatTime(row.answerTimeMs)}</td></tr>`).join('');
 }
 

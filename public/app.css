@@ -133,15 +133,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'DM Sans',syst
 .question-card{max-width:720px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px 28px;box-shadow:var(--shadow-md)}
 .question-meta{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 .question-meta>span:first-child{color:#9aa3af;font-size:8px;font-weight:800;letter-spacing:1.2px}
-.question-timer{display:flex;align-items:baseline;gap:5px;color:#a07228;background:linear-gradient(135deg,#fef8ea,#fcf0d6);padding:6px 10px;border-radius:6px;border:1px solid rgba(216,167,66,.12)}
-.question-timer b{font:800 16px Manrope}
-.question-timer small{font-size:7px;font-weight:800;letter-spacing:.7px}
-.question-timer.urgent{color:#cf564e;background:linear-gradient(135deg,#fff0ee,#fee8e5);border-color:rgba(207,86,78,.12)}
 .question-card>.eyebrow{font-size:7px;color:#a68840}
 .question-card h1{font:800 21px/1.3 Manrope;margin:6px 0;color:#1a2840;letter-spacing:-.3px}
 .question-card>p{font-size:11px;line-height:1.7;color:#6b7a8e;margin:0}
-.timer-track{height:4px;background:#e8ebf0;border-radius:5px;margin:16px 0 18px;overflow:hidden}
-.timer-track i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c8933a,#e8c060);border-radius:5px;transition:width .3s linear}
 .pick-title{font:700 12px Manrope;color:#39465b;margin:0 0 10px}
 
 /* ── answer choices ── */
@@ -178,7 +172,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'DM Sans',syst
 .host-stage{display:grid;grid-template-columns:1fr 310px;gap:14px}
 .host-question-box,.host-board{padding:20px}
 .host-question-top{display:flex;justify-content:space-between;align-items:center;color:#9aa3b1;font-weight:800;letter-spacing:1.2px;font-size:8px}
-.host-timer{color:#a07228;background:linear-gradient(135deg,#fef8ea,#fcf0d6);padding:7px 10px;border-radius:6px;font-size:11px;border:1px solid rgba(216,167,66,.12)}
 .host-question-box>h2{font:800 20px Manrope;margin:12px 0 6px;letter-spacing:-.3px}
 .host-question-box>p{font-size:10px;line-height:1.6;color:#6b7a8e;margin:0 0 15px}
 .host-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -208,18 +201,25 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'DM Sans',syst
 
 /* ── final ── */
 .final-heading{text-align:center;margin:28px 0 24px}
-.final-heading .trophy{font-size:42px;color:#d2a04b;margin:12px 0 0;filter:drop-shadow(0 4px 12px rgba(210,160,75,.25))}
 .final-heading h1{font:800 26px Manrope;margin:5px 0;color:#1c2940;letter-spacing:-.3px}
 .final-heading p{font-size:11px;color:#8993a2;margin:5px 0}
-.final-grid{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:start}
-.podium-card{background:linear-gradient(165deg,#fff,#fef8e8,#fff9ed);border:1px solid #e8dbc4;border-radius:var(--radius);min-height:240px;display:flex;align-items:center;flex-direction:column;padding:24px 16px 0;box-shadow:var(--shadow-md);position:relative;overflow:hidden}
-.podium-card::before{content:'';position:absolute;top:-40px;left:50%;transform:translateX(-50%);width:160px;height:160px;background:radial-gradient(circle,rgba(216,167,66,.1) 0%,transparent 70%);pointer-events:none}
-.podium-card>.eyebrow{color:#a68840;position:relative;z-index:1}
-.winner-crown{font-size:34px;color:#d4a34d;margin:16px 0 8px;filter:drop-shadow(0 3px 8px rgba(212,163,77,.3));position:relative;z-index:1}
-.podium-card>b{font:800 17px Manrope;color:#28354a;position:relative;z-index:1}
-.podium-card>small{font-size:10px;color:#8e98a6;margin-top:5px;position:relative;z-index:1}
-.winner-rank{margin-top:auto;background:linear-gradient(135deg,#dfad52,#c89530);color:#3c2c12;border-radius:8px 8px 0 0;padding:10px 22px;font:800 9px Manrope;letter-spacing:1.2px;box-shadow:0 -4px 16px rgba(216,167,66,.2);position:relative;z-index:1}
-.results-card{padding:20px}
+
+/* ── podium ── */
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:12px;margin:0 auto 24px;max-width:520px;padding:0 16px}
+.podium-place{display:flex;flex-direction:column;align-items:center;flex:1;max-width:160px;animation:fadeUp .5s ease}
+.podium-trophy{font-size:32px;margin-bottom:6px;filter:drop-shadow(0 2px 8px rgba(210,160,75,.3))}
+.podium-avatar{font-size:28px;margin-bottom:4px}
+.podium-name{font:800 12px Manrope;color:#1c2940;text-align:center;margin-bottom:2px}
+.podium-score{font-size:10px;color:#8993a2;margin-bottom:8px}
+.podium-pedestal{width:100%;display:flex;align-items:center;justify-content:center;border-radius:10px 10px 0 0;font:800 22px Manrope;color:rgba(255,255,255,.9);text-shadow:0 1px 3px rgba(0,0,0,.2)}
+.podium-1st .podium-trophy{font-size:40px}
+.podium-1st .podium-avatar{font-size:36px}
+.podium-1st .podium-name{font-size:14px}
+.podium-1st .podium-pedestal{height:120px;background:linear-gradient(180deg,#e8b84a,#c89530);box-shadow:0 4px 20px rgba(216,167,66,.35)}
+.podium-2nd .podium-pedestal{height:85px;background:linear-gradient(180deg,#a8b4c4,#8494aa);box-shadow:0 4px 16px rgba(132,148,170,.3)}
+.podium-3rd .podium-pedestal{height:60px;background:linear-gradient(180deg,#c49a6c,#a67c52);box-shadow:0 4px 16px rgba(166,124,82,.3)}
+
+.results-card{padding:20px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow-sm)}
 .results-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
 .results-head h2{font:800 16px Manrope;margin:4px 0}
 .table-scroll{overflow:auto}
@@ -333,8 +333,16 @@ footer{min-height:56px;border-top:1px solid #e0e4ea;display:flex;align-items:cen
   .host-choices{grid-template-columns:1fr}
   .host-reveal{align-items:flex-start;flex-direction:column}
   .host-reveal .primary{width:100%}
-  .final-grid{grid-template-columns:1fr}
-  .podium-card{min-height:200px}
+  .podium{gap:8px;max-width:100%}
+  .podium-trophy{font-size:24px}
+  .podium-avatar{font-size:22px}
+  .podium-name{font-size:10px}
+  .podium-1st .podium-trophy{font-size:30px}
+  .podium-1st .podium-avatar{font-size:28px}
+  .podium-1st .podium-name{font-size:12px}
+  .podium-1st .podium-pedestal{height:90px}
+  .podium-2nd .podium-pedestal{height:65px}
+  .podium-3rd .podium-pedestal{height:45px}
   .results-card{padding:16px 12px}
   th,td{padding:8px 6px;font-size:9px}
   footer{padding:14px 16px;align-items:flex-start;gap:7px;flex-direction:column}
