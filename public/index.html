@@ -1,42 +1,71 @@
 <!doctype html>
 <html lang="uz">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#111a2b">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#f3f6fb">
+  <script src="/theme.js"></script>
   <meta name="description" content="BiznesLab jonli biznes simulyatoriga qo'shiling">
   <title>BiznesLab Live — O'yinchi</title>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/joining.css">
+  <link rel="stylesheet" href="/app.css?v=4">
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="/"><span class="brand-mark">B</span><span>BIZNES<span>LAB</span><small>LIVE QUIZ</small></span></a><div class="top-live"><i></i> JONLI BOSHQARUV SIMULYATORI</div><div class="top-actions"><span class="online"><i></i> LIVE</span></div></header>
+  <header class="topbar"><a class="brand" href="/"><span class="brand-mark">B</span><span>BIZNES<span>LAB</span><small>LIVE SIMULATOR</small></span></a><div class="top-live"><i></i> JONLI BOSHQARUV SIMULYATORI</div><div class="top-actions"><span class="online"><i></i> LIVE</span><button class="zoom-btn" type="button" data-zoom="-0.1" title="Shriftni kichraytirish" aria-label="Shriftni kichraytirish">A−</button><button class="zoom-btn" type="button" data-zoom="0.1" title="Shriftni kattalashtirish" aria-label="Shriftni kattalashtirish">A+</button><button class="theme-toggle" type="button" data-theme-toggle aria-label="Kunduzgi yoki tungi rejim"></button></div></header>
   <main>
     <section id="home" class="home-shell">
-      <div class="home-copy"><span class="eyebrow"><i></i> BIZNES BOSHQARUV SIMULYATORI</span><h1>Yaxshi qarorlar<br><em>natijani o'zgartiradi.</em></h1><p>Mezbon bergan QR kodni skanerlang yoki link orqali kiring. 6 xonali PIN, nik va emoji tanlang — va o'yin boshlanishini jamoa bilan kuting.</p><div class="home-points"><div><b>10</b><span>real vaziyat</span></div><div><b>100</b><span>ball max</span></div></div><div class="hero-note"><span>✦</span> Mezbon start bergach, hamma uchun 3–2–1 sanoq boshlanadi.</div></div>
+      <div class="home-copy"><span class="eyebrow"><i></i> BIZNES BOSHQARUV SIMULYATORI</span><h1>Yaxshi qarorlar<br><em>natijani o'zgartiradi.</em></h1><p>Siz rahbarsiz. Har vaziyatda 60 soniyada qaror tanlaysiz va uni jamoadan to'g'ri odamga topshirasiz. Har qaror biznes ko'rsatkichlarini o'zgartiradi, xato esa yangi muammo tug'diradi.</p><div class="home-points"><div><b>4</b><span>o'yin varianti</span></div><div><b>60s</b><span>har qarorga</span></div><div><b>100</b><span>ball har vaziyatda</span></div></div><div class="hero-note"><span>✦</span> Oxirida shaxsiy hisobot: kuchli tomoningiz va rivojlantirish kerak bo'lgan kompetensiya.</div></div>
       <div class="entry-card"><section class="entry-panel"><div class="card-icon join-icon">➜</div><h2>O'yinga qo'shiling</h2><p>QR yoki havoladan kirgan bo'lsangiz, xona kodi oldindan kiritiladi.</p><label class="field-label" for="joinPin">6 xonali xona kodi</label><input id="joinPin" inputmode="numeric" maxlength="6" placeholder="Masalan: 482193"><label class="field-label name-label" for="nickname">O'yinchi niki</label><input id="nickname" maxlength="24" placeholder="O'yinda ko'rinadigan ism"><label class="field-label emoji-label">Emojini tanlang</label><div id="emojiPicker" class="emoji-picker" role="radiogroup" aria-label="O'yinchi emojisini tanlang"></div><button id="joinGame" class="primary wide">Xonaga kirish <b>→</b></button><div id="homeError" class="error-line hidden" role="alert"></div><small class="entry-foot">Nik band bo'lsa, boshqa nik tanlang. Mezbon start berguncha kutish oynasida turasiz.</small></section></div>
     </section>
 
-    <section id="playerWait" class="screen hidden"><div class="wait-card"><span class="eyebrow"><i></i> KUTISH XONASI · PIN <b id="waitPin"></b></span><div class="wait-avatar" id="waitAvatar">😀</div><h1 id="waitTitle">O'yin boshlanishini kuting</h1><p id="waitIdentity"></p><div class="wait-status"><span class="wait-spinner"></span><div><b>Admin o'yinni boshlashini kuting</b><small>Start bosilgach, 3–2–1 dan keyin savollar boshlanadi.</small></div></div><div class="wait-team-head"><b>O'yinga qo'shilganlar</b><span id="waitCount">0 o'yinchi</span></div><div id="waitPlayers" class="wait-players"></div></div></section>
+    <section id="playerWait" class="screen hidden"><div class="wait-card"><span class="eyebrow"><i></i> KUTISH XONASI · PIN <b id="waitPin"></b></span><div class="wait-avatar" id="waitAvatar">😀</div><h1 id="waitTitle">O'yin boshlanishini kuting</h1><p id="waitIdentity"></p><div id="waitBrief" class="wait-brief hidden"><b id="waitRole"></b><p id="waitIntro"></p><ul><li>Har vaziyatda <b id="waitSeconds">60</b> soniya: qaror + mas'ul xodim.</li><li>To'g'ri qaror — 60 ball, to'g'ri mas'ul — 30 ball, tezlik bonusi — 10 ball.</li><li>Noto'g'ri odamga topshirsangiz, ish bajarilmaydi va yangi muammo paydo bo'ladi.</li></ul></div><div class="wait-status"><span class="wait-spinner"></span><div><b>Admin o'yinni boshlashini kuting</b><small>Start bosilgach, 3–2–1 dan keyin vaziyatlar boshlanadi.</small></div></div><div class="wait-team-head"><b>O'yinga qo'shilganlar</b><span id="waitCount">0 o'yinchi</span></div><div id="waitPlayers" class="wait-players"></div></div></section>
+
+    <section id="intro" class="screen hidden"><div class="intro-card">
+      <span class="eyebrow">🎬 O'YIN BOSHLANDI · UMUMIY HOLAT</span>
+      <h1 id="introTitle"></h1>
+      <div class="intro-role"><span>Sizning rolingiz</span><b id="introRole"></b></div>
+      <p id="introText" class="intro-text"></p>
+      <div class="intro-grid">
+        <section class="intro-box"><span class="eyebrow">📊 Boshlang'ich ko'rsatkichlar</span><div id="introKpis" class="intro-kpis"></div></section>
+        <section class="intro-box intro-bad"><span class="eyebrow">🔥 Hozirgi muammolar</span><ul id="introProblems" class="intro-problems"></ul></section>
+      </div>
+      <section class="intro-box"><span class="eyebrow">👥 Sizning jamoangiz</span><div id="introTeam" class="intro-team"></div></section>
+      <section class="intro-box intro-rules"><span class="eyebrow">🎯 Qanday o'ynaladi</span><ol class="intro-steps"><li>Vaziyatni o'qing — har biriga <b id="introSeconds">60</b> soniya beriladi.</li><li>Eng to'g'ri <b>qarorni</b> tanlang (A–D).</li><li>Ishni bajara oladigan <b>xodimga topshiring</b>: noto'g'ri odam ishni buzadi.</li><li>Har qaror ko'rsatkichlarni o'zgartiradi, xato esa yangi muammo tug'diradi.</li></ol><p class="intro-score">Har vaziyat: qaror 60 + delegatsiya 30 + tezlik 10 = <b>100 ball</b> · jami <b id="introTotal">10</b> vaziyat</p></section>
+      <button id="beginGame" class="primary wide begin-btn" type="button">Tushundim — Boshlash <b>→</b></button>
+      <small class="auto-hint">Birinchi vaziyatning 60 soniyalik taymeri siz «Boshlash»ni bosganingizdan keyin ishga tushadi. Umumiy o'yin vaqti esa allaqachon ketmoqda.</small>
+    </div></section>
 
     <section id="play" class="screen hidden">
-      <div class="player-bar"><div class="player-identity"><span id="playerAvatar" class="player-avatar">😀</span><div><b id="playerName">O'yinchi</b><small id="playerRoom">Xona ------</small></div></div><div class="player-score"><small>JAMI BALL</small><b id="myScore">0</b></div></div>
+      <div class="player-bar"><div class="player-identity"><span id="playerAvatar" class="player-avatar">😀</span><div><b id="playerName">O'yinchi</b><small id="playerRoom">Xona ------</small></div></div><div class="game-clock-mini"><small>O'YIN VAQTI</small><b id="gameClock">--:--</b></div><div class="player-score"><small>JAMI BALL</small><b id="myScore">0</b></div></div>
       <div class="play-progress"><span id="playProgressLabel">BOSQICH 01 / 10</span><div class="play-progress-track"><i id="playProgress"></i></div><span id="questionCategory" class="category-pill">BOSHQARUV</span></div>
-      <article class="question-card">
-        <div class="question-meta"><span id="questionIndex">01 / 10</span></div>
-        <span class="eyebrow scenario-label">VAZIYAT</span>
-        <h1 id="questionTitle">Savol yuklanmoqda</h1>
-        <p id="questionScenario"></p>
-        <h2 class="pick-title">Qanday qaror qabul qilasiz?</h2>
-        <div id="answerChoices" class="answer-choices"></div>
-        <h2 class="pick-title delegate-title">Vazifani kimga topshirasiz?</h2>
-        <div id="teamGrid" class="team-grid"></div>
-        <button id="submitAnswer" class="primary wide" disabled>Qarorni tasdiqlash <b>→</b></button>
-        <div id="answerNotice" class="answer-notice hidden"></div>
-      </article>
-      <section id="roundResult" class="round-result hidden"></section>
+      <div class="sim-layout">
+        <div class="sim-main">
+          <article class="question-card" id="questionCard">
+            <div class="q-head">
+              <div><span class="eyebrow scenario-label">📍 VAZIYAT · <span id="questionIndex">01 / 10</span></span><h1 id="questionTitle">Savol yuklanmoqda</h1></div>
+              <div class="q-timer" id="qTimer" aria-live="polite"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="q-track"/><circle cx="50" cy="50" r="44" class="q-arc" id="qArc"/></svg><b id="qTimerText">60</b><small>soniya</small></div>
+            </div>
+            <p id="questionScenario" class="q-scenario"></p>
+            <h2 class="pick-title">1️⃣ Qaysi qarorni tanlaysiz? <small>(A–D tugmalari)</small></h2>
+            <div id="answerChoices" class="answer-choices"></div>
+            <h2 class="pick-title delegate-title">2️⃣ Bu ishni kimga topshirasiz?</h2>
+            <div id="teamGrid" class="team-grid sim-team"></div>
+            <button id="submitAnswer" class="primary wide" disabled>Qarorni tasdiqlash <b>→</b></button>
+            <div id="answerNotice" class="answer-notice hidden"></div>
+          </article>
+          <section id="roundResult" class="sim-result hidden" aria-live="polite"></section>
+        </div>
+        <aside class="kpi-panel">
+          <div class="kpi-head"><span class="eyebrow">BIZNES KO'RSATKICHLARI</span><small id="kpiRole"></small></div>
+          <div id="kpiList" class="kpi-list"></div>
+          <div class="kpi-head problems-head"><span class="eyebrow">FAOL MUAMMOLAR</span><b id="problemCount" class="problem-count">0</b></div>
+          <ul id="problemList" class="problem-list"></ul>
+        </aside>
+      </div>
     </section>
 
-    <section id="final" class="screen final-screen hidden"><div class="final-heading"><span class="eyebrow">SIMULYATSIYA YAKUNLANDI</span><h1 id="finalTitle">G'olib aniqlanmoqda</h1><p id="finalSubtitle">O'yin yakunlandi.</p></div><div class="podium" id="podium"><div class="podium-place podium-2nd"><div class="podium-trophy">🥈</div><div class="podium-avatar" id="p2Emoji"></div><b class="podium-name" id="p2Name">—</b><small class="podium-score" id="p2Score"></small><div class="podium-pedestal"><span>2</span></div></div><div class="podium-place podium-1st"><div class="podium-trophy">🏆</div><div class="podium-avatar" id="p1Emoji"></div><b class="podium-name" id="p1Name">—</b><small class="podium-score" id="p1Score"></small><div class="podium-pedestal"><span>1</span></div></div><div class="podium-place podium-3rd"><div class="podium-trophy">🥉</div><div class="podium-avatar" id="p3Emoji"></div><b class="podium-name" id="p3Name">—</b><small class="podium-score" id="p3Score"></small><div class="podium-pedestal"><span>3</span></div></div></div><div class="results-card"><div class="results-head"><div><span class="eyebrow">YAKUNIY NATIJALAR</span><h2>To'liq reyting</h2></div></div><div class="table-scroll"><table><thead><tr><th>O'RIN</th><th>ISHTIROKCHI</th><th>BALL</th><th>QAROR</th><th>VAQT</th></tr></thead><tbody id="finalRows"></tbody></table></div><p class="rank-note">Teng ballarda tezroq javob bergan o'yinchi yuqorida turadi.</p></div></section>
+    <section id="final" class="screen final-screen hidden">
+      <section id="reportCard" class="report-card hidden"></section>
+      <div class="final-heading"><span class="eyebrow">UMUMIY REYTING</span><h1 id="finalTitle">G'olib aniqlanmoqda</h1><p id="finalSubtitle">O'yin yakunlandi.</p></div><div class="podium" id="podium"><div class="podium-place podium-2nd"><div class="podium-trophy">🥈</div><div class="podium-avatar" id="p2Emoji"></div><b class="podium-name" id="p2Name">—</b><small class="podium-score" id="p2Score"></small><div class="podium-pedestal"><span>2</span></div></div><div class="podium-place podium-1st"><div class="podium-trophy">🏆</div><div class="podium-avatar" id="p1Emoji"></div><b class="podium-name" id="p1Name">—</b><small class="podium-score" id="p1Score"></small><div class="podium-pedestal"><span>1</span></div></div><div class="podium-place podium-3rd"><div class="podium-trophy">🥉</div><div class="podium-avatar" id="p3Emoji"></div><b class="podium-name" id="p3Name">—</b><small class="podium-score" id="p3Score"></small><div class="podium-pedestal"><span>3</span></div></div></div><div class="results-card"><div class="results-head"><div><span class="eyebrow">YAKUNIY NATIJALAR</span><h2>To'liq reyting</h2></div></div><div class="table-scroll"><table><thead><tr><th>O'RIN</th><th>ISHTIROKCHI</th><th>BALL</th><th>QAROR</th><th>VAQT</th></tr></thead><tbody id="finalRows"></tbody></table></div><p class="rank-note">Teng ballarda tezroq javob bergan o'yinchi yuqorida turadi.</p></div></section>
   </main>
   <footer><span>© BIZNESLAB LIVE · MANAGEMENT SIMULATOR</span><span>Natijalar real vaqtda yangilanadi</span></footer>
   <div id="countdown" class="countdown-overlay hidden" aria-live="assertive"><div class="countdown-box"><span class="countdown-label">O'YIN BOSHLANMOQDA</span><div class="countdown-number" id="countdownNumber">3</div><p class="countdown-title" id="countdownTitle"></p><small class="countdown-sub">Tayyor bo'ling!</small></div></div>

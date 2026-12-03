@@ -21,7 +21,7 @@ services:
       DATABASE_URL: postgres://bizneslab:${POSTGRES_PASSWORD:-bizneslab_local}@db:5432/bizneslab
       PLAYER_URL: ${PLAYER_URL:-https://game.tizimchibek.uz}
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${PORT:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy
@@ -29,7 +29,7 @@ services:
     build: ./admin
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3001:80"
+      - "127.0.0.1:${ADMIN_PORT:-3001}:80"
     depends_on:
       - app
 volumes:

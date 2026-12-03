@@ -21,6 +21,7 @@ function doConnect(){
     pin=res.pin;connected=true;
     $('displayStatus').innerHTML='<span class="online"><i></i> ULANGAN · PIN '+pin+'</span>';
     $('lobbyTitle').textContent=res.title;
+    $('gameTitle').textContent=res.title;
     $('lobbyPin').textContent=pin;
     $('lobbyUrl').textContent=res.joinUrl;
     $('lobbyQr').src=`/api/qr?url=${encodeURIComponent(res.joinUrl)}`;
@@ -63,7 +64,7 @@ socket.on('player_progress',data=>{
   $('displayProgressGrid').innerHTML=data.players.map(p=>{
     const pct=Math.round(p.currentQuestion/p.totalQuestions*100);
     const cls=p.finished?'dp-done':p.connected?'dp-active':'dp-offline';
-    const txt=p.finished?'Tugatdi':p.connected?`${p.currentQuestion}/${p.totalQuestions}`:'Uzilgan';
+    const txt=p.finished?'Tugatdi':p.connected?(p.currentQuestion?`${p.currentQuestion}/${p.totalQuestions}`:'Tanishmoqda'):'Uzilgan';
     return `<div class="dp-row ${cls}"><span class="dp-emoji">${escapeHtml(p.emoji)}</span><b class="dp-name">${escapeHtml(p.nickname)}</b><div class="dp-bar"><i style="width:${pct}%"></i></div><span class="dp-status">${txt}</span></div>`;
   }).join('')||'<div class="lobby-empty">O\'yinchilar kutilmoqda...</div>';
 });
